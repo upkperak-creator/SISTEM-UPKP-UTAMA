@@ -224,26 +224,102 @@
   <div class="ia-back" id="iaBack" role="dialog" aria-modal="true" aria-labelledby="iaTitle">
     <div class="ia-box">
       <h3 id="iaTitle">Maaf!</h3>
-      <p>Hanya Capaian Dalaman UiTM.<br>Sila log masuk dengan akaun UiTM (@uitm.edu.my) untuk meneruskan.</p>
-      <div class="ia-btns"><a class="ia-go" id="iaGo" href="#" target="_blank" rel="noopener">Teruskan</a><button class="ia-close" id="iaClose" type="button">Tutup</button></div>
+      <p id="iaMsg">Hanya Capaian Dalaman UiTM.<br>Sila log masuk dengan akaun UiTM (@uitm.edu.my) untuk meneruskan.</p>
+      <div id="iaGsi" style="display:flex;justify-content:center;margin:0 0 14px;min-height:44px"></div>
+      <div class="ia-btns"><a class="ia-go" id="iaGo" href="#" target="_blank" rel="noopener" style="display:none">Teruskan</a><button class="ia-close" id="iaClose" type="button">Tutup</button></div>
     </div>
   </div>
   <script>
+  /* ---------------------------------------------------------------------------------------------
+     Semakan akaun UiTM (paparan sahaja — sekatan sebenar tetap di SI, Tapah dan Dashboard).
+     Tampal OAuth Client ID Google di bawah. Selagi KOSONG, semua butang dibuka terus tanpa popup.
+     --------------------------------------------------------------------------------------------- */
+  var GOOGLE_CLIENT_ID = '';            // cth. '1234567890-abc123.apps.googleusercontent.com'
+  var ALLOWED_DOMAIN = 'uitm.edu.my';
+  var STORE_KEY = 'upkp_user_v1';
+
   (function () {
-    var back = document.getElementById('iaBack'), go = document.getElementById('iaGo');
+    var back = document.getElementById('iaBack'), go = document.getElementById('iaGo'),
+        msg = document.getElementById('iaMsg'), gsi = document.getElementById('iaGsi');
+    var pending = '', gisReady = false, gisFailed = false;
+
+    function load() {
+      try {
+        var u = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (u && u.exp > Date.now()) return u;
+      } catch (e) {}
+      return null;
+    }
+    function save(u) { try { localStorage.setItem(STORE_KEY, JSON.stringify(u)); } catch (e) {} }
+    var user = load();
+
+    function decodeJwt(t) {
+      var p = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(decodeURIComponent(atob(p).split('').map(function (c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join('')));
+    }
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
     function hide() { back.classList.remove('show'); }
+    function show(state, email) {
+      go.style.display = 'none';
+      gsi.style.display = 'flex';
+      if (state === 'ok') {
+        msg.innerHTML = 'Log masuk berjaya: <b>' + esc(email) + '</b>';
+        gsi.style.display = 'none';
+        go.href = pending; go.style.display = 'inline-block';
+      } else if (state === 'wrong') {
+        msg.innerHTML = 'Maaf! Akaun <b>' + esc(email) + '</b> bukan akaun UiTM.<br>Hanya Capaian Dalaman UiTM. Sila log masuk dengan akaun @' + ALLOWED_DOMAIN + '.';
+      } else {
+        msg.innerHTML = 'Hanya Capaian Dalaman UiTM.<br>Sila log masuk dengan akaun UiTM (@' + ALLOWED_DOMAIN + ') untuk meneruskan.';
+      }
+      back.classList.add('show');
+    }
+
+    function onCredential(resp) {
+      var p;
+      try { p = decodeJwt(resp.credential); } catch (e) { return; }
+      var ok = p.email_verified === true && p.hd === ALLOWED_DOMAIN &&
+               String(p.email || '').toLowerCase().slice(-('@' + ALLOWED_DOMAIN).length) === '@' + ALLOWED_DOMAIN;
+      user = { ok: ok, email: p.email || '', exp: Date.now() + 8 * 3600 * 1000 };
+      save(user);
+      if (back.classList.contains('show')) show(ok ? 'ok' : 'wrong', user.email);
+    }
+
+    function startGoogle() {
+      if (!GOOGLE_CLIENT_ID) return;
+      var sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.defer = true;
+      sc.onerror = function () { gisFailed = true; };
+      sc.onload = function () {
+        try {
+          google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onCredential, hd: ALLOWED_DOMAIN, auto_select: true });
+          google.accounts.id.renderButton(gsi, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
+          gisReady = true;
+          if (!user) google.accounts.id.prompt();     // silent sign-in for people already signed in to Google
+        } catch (e) { gisFailed = true; }
+      };
+      document.head.appendChild(sc);
+    }
+
     document.getElementById('iaClose').addEventListener('click', hide);
     back.addEventListener('click', function (e) { if (e.target === back) hide(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
     go.addEventListener('click', function () { setTimeout(hide, 100); });
+
     document.querySelectorAll('a.sp-item').forEach(function (a) {
-      if (/\/Akreditasi\/?/i.test(a.getAttribute('href') || '')) return;   // Akreditasi stays open to everyone
+      if (/\/Akreditasi\/?/i.test(a.getAttribute('href') || '')) return;   // Akreditasi sentiasa terbuka
       a.addEventListener('click', function (e) {
+        if (!GOOGLE_CLIENT_ID || gisFailed) return;      // tiada semakan: buka terus
+        if (user && user.ok) return;                     // akaun UiTM: buka terus, tiada mesej
         e.preventDefault();
-        go.href = a.getAttribute('href');
-        back.classList.add('show');
+        pending = a.getAttribute('href');
+        show(user ? 'wrong' : 'signin', user ? user.email : '');
       });
     });
+
+    startGoogle();
   })();
   </script>
 </body>
