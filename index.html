@@ -206,16 +206,7 @@
       </button>
     </div>
     <div id="fbAdminWrap" class="mt-3 flex justify-center" style="display:none;">
-      <button id="fbAdminBtn" type="button" style="border:2px solid #0e3f8e;background:#fff;color:#0e3f8e;font-weight:800;padding:.6rem 1.4rem;border-radius:999px;cursor:pointer;font:inherit;font-size:.95rem;">&#128202; Lihat Maklum Balas &amp; Penilaian (Admin)</button>
-    </div>
-    <div id="fbListOverlay" style="display:none;position:fixed;inset:0;background:rgba(10,20,45,.55);z-index:10001;align-items:center;justify-content:center;padding:16px;">
-      <div style="background:#fff;border-radius:16px;max-width:820px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:inherit;color:#1c2a44;">
-        <div style="padding:18px 22px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-          <div><h3 style="margin:0;font-size:20px;font-weight:800;color:#0e3f8e;">Maklum Balas &amp; Penilaian</h3><div id="fbListSum" style="font-size:13.5px;color:#55627a;margin-top:3px;"></div></div>
-          <button type="button" id="fbListClose" style="border:1px solid #c9d3e6;background:#fff;color:#0e3f8e;font-weight:700;border-radius:10px;padding:8px 16px;cursor:pointer;font:inherit;">Tutup</button>
-        </div>
-        <div id="fbListBody" style="overflow-y:auto;padding:4px 22px 20px;font-size:14px;"></div>
-      </div>
+      <a id="fbAdminBtn" href="#" target="_blank" rel="noopener" style="display:inline-block;border:2px solid #0e3f8e;background:#fff;color:#0e3f8e;font-weight:800;padding:.6rem 1.4rem;border-radius:999px;text-decoration:none;font-size:.95rem;">&#128202; Lihat Maklum Balas &amp; Penilaian (Admin UPK)</a>
     </div>
     <div id="fbOverlay" style="display:none;position:fixed;inset:0;background:rgba(10,20,45,.55);z-index:10000;align-items:center;justify-content:center;padding:16px;">
       <div style="background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:92vh;overflow-y:auto;padding:22px 24px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:inherit;color:#1c2a44;">
@@ -244,7 +235,7 @@
         </form>
       </div>
     </div>
-    <style>#fbStars button{border:0;background:none;padding:0;cursor:pointer;color:#cfd6e4;font-size:inherit;line-height:1}#fbStars button.on{color:#ffb300}#fbOverlay.show,#fbListOverlay.show{display:flex!important}</style>
+    <style>#fbStars button{border:0;background:none;padding:0;cursor:pointer;color:#cfd6e4;font-size:inherit;line-height:1}#fbStars button.on{color:#ffb300}#fbOverlay.show{display:flex!important}</style>
 
   </main>
 
@@ -320,40 +311,18 @@
         .then(function () { busy = false; });
     });
   })();
-  // Admin sahaja: senarai maklum balas. Pelayan (Feedback.gs) mengesahkan token Google & e-mel admin; butang ini hanya paparan.
-  var FEEDBACK_ADMIN_EMAIL = 'upkperak@uitm.edu.my';
+  // Admin UPK: butang senarai komen hanya dipaparkan bila alamat portal berakhir dengan #admin (simpan sebagai bookmark).
+  // Keselamatan sebenar di halaman Apps Script: hanya upkperak@uitm.edu.my yang boleh melihat data.
+  // Tampal URL web app ADMIN (berakhir /exec, deployment "User accessing the web app") di bawah.
+  var FEEDBACK_ADMIN_URL = 'https://script.google.com/macros/s/AKfycbydiuDigOqiATkc2BaEFGl0J2Oesm05qLykfXg798Nj95K63FKnmKcgfTfpown4Q3ZBpw/exec';
   (function () {
-    var $ = function (id) { return document.getElementById(id); };
-    function isAdmin() { var a = window.UPKP_AUTH; return !!(a && a.verified && a.email === FEEDBACK_ADMIN_EMAIL && a.exp > Date.now()); }
-    function refresh() { $('fbAdminWrap').style.display = (FEEDBACK_ENDPOINT && isAdmin()) ? 'flex' : 'none'; }
-    document.addEventListener('upkp-auth', refresh);
-    function stars(n) { return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
-    function note(t, c) { var b = $('fbListBody'); b.textContent = ''; var d = document.createElement('div'); d.style.cssText = 'padding:24px;text-align:center;color:' + (c || '#55627a'); d.textContent = t; b.appendChild(d); }
-    function render(rows) {
-      var b = $('fbListBody'); b.textContent = '';
-      var sum = rows.reduce(function (a, r) { return a + r.rating; }, 0);
-      $('fbListSum').textContent = rows.length ? rows.length + ' maklum balas \u00b7 purata ' + (sum / rows.length).toFixed(1) + ' / 5' : 'Tiada maklum balas lagi.';
-      if (!rows.length) { note('Belum ada maklum balas.'); return; }
-      rows.forEach(function (r) {
-        var d = document.createElement('div'); d.style.cssText = 'border:1px solid #dfe6f3;border-radius:12px;padding:12px 14px;margin-bottom:10px;';
-        var h = document.createElement('div'); h.style.cssText = 'display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px;color:#55627a;margin-bottom:4px;';
-        var st = document.createElement('span'); st.style.cssText = 'color:#ffb300;font-size:18px;letter-spacing:1px;'; st.textContent = stars(r.rating);
-        var m = document.createElement('span'); m.textContent = r.time + ' \u00b7 ' + r.area + (r.name ? ' \u00b7 ' + r.name : '');
-        h.appendChild(st); h.appendChild(m);
-        var c = document.createElement('div'); c.style.cssText = 'white-space:pre-wrap;word-break:break-word;'; c.textContent = r.comment;
-        d.appendChild(h); d.appendChild(c); b.appendChild(d);
-      });
+    var w = document.getElementById('fbAdminWrap'), a = document.getElementById('fbAdminBtn');
+    function refresh() {
+      var show = FEEDBACK_ADMIN_URL && /(^|[#&])admin$/i.test(location.hash);
+      if (show) { a.href = FEEDBACK_ADMIN_URL + (FEEDBACK_ADMIN_URL.indexOf('?') < 0 ? '?' : '&') + 'page=admin'; }
+      w.style.display = show ? 'flex' : 'none';
     }
-    $('fbAdminBtn').addEventListener('click', function () {
-      if (!isAdmin()) { refresh(); alert('Sesi log masuk tamat. Muat semula halaman dan log masuk semula.'); return; }
-      $('fbListOverlay').classList.add('show'); note('Memuatkan...');
-      fetch(FEEDBACK_ENDPOINT + (FEEDBACK_ENDPOINT.indexOf('?') < 0 ? '?' : '&') + 'action=list&token=' + encodeURIComponent(window.UPKP_AUTH.token))
-        .then(function (r) { return r.json(); })
-        .then(function (j) { if (j && j.ok) render(j.rows || []); else note('Akses ditolak atau sesi tamat. Muat semula dan log masuk semula sebagai admin.', '#c0392b'); })
-        .catch(function () { note('Gagal memuatkan data. Cuba lagi.', '#c0392b'); });
-    });
-    $('fbListClose').addEventListener('click', function () { $('fbListOverlay').classList.remove('show'); });
-    $('fbListOverlay').addEventListener('click', function (e) { if (e.target === $('fbListOverlay')) $('fbListOverlay').classList.remove('show'); });
+    window.addEventListener('hashchange', refresh);
     refresh();
   })();
   var GOOGLE_CLIENT_ID = '';            // cth. '1234567890-abc123.apps.googleusercontent.com'
@@ -406,8 +375,6 @@
                String(p.email || '').toLowerCase().slice(-('@' + ALLOWED_DOMAIN).length) === '@' + ALLOWED_DOMAIN;
       user = { ok: ok, email: p.email || '', exp: Date.now() + 8 * 3600 * 1000 };
       save(user);
-      window.UPKP_AUTH = { token: resp.credential, email: String(p.email || '').toLowerCase(), verified: p.email_verified === true, exp: (p.exp || 0) * 1000 };
-      try { document.dispatchEvent(new CustomEvent('upkp-auth')); } catch (e) {}
       if (back.classList.contains('show')) show(ok ? 'ok' : 'wrong', user.email);
     }
 
